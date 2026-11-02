@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Car, Eye, EyeOff, LoaderCircle, Store, UserRound } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, UserRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { employeeIdToAuthEmail } from "@/lib/employeeAuth";
 import { Card } from "@/components/ui/Card";
@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/Button";
 import { FormField, inputClass } from "@/components/ui/FormField";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { BrandMark } from "@/components/BrandMark";
-import { EMAIL_PATTERN, isValidEmail, normalizeEmail } from "@/lib/validation";
 
 const ROLE_HOME: Record<string, string> = {
   sales_officer: "/so/dashboard",
@@ -29,7 +28,6 @@ const ROLE_HOME: Record<string, string> = {
 export default function LoginPage() {
   const router = useRouter();
   const [employeeId, setEmployeeId] = useState("");
-  const [mode, setMode] = useState<"staff" | "broker">("staff");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,41 +38,22 @@ export default function LoginPage() {
     if (loading) return;
 
     setError(null);
-    const username =
-      mode === "broker" ? normalizeEmail(employeeId) : employeeId.trim();
-
-    if (mode === "broker" && !isValidEmail(username)) {
-      setError("Enter a valid email address.");
-      return;
-    }
-
     setLoading(true);
 
     const supabase = createClient();
     const { data: signInData, error } = await supabase.auth.signInWithPassword({
-      email:
-        mode === "broker"
-          ? username
-          : employeeIdToAuthEmail(username),
+      email: employeeIdToAuthEmail(employeeId.trim()),
       password,
     });
 
     if (error) {
-      setError(
-        mode === "broker"
-          ? "Invalid email or password."
-          : "Invalid Employee ID or password.",
-      );
+      setError("Invalid Employee ID or password.");
       setLoading(false);
       return;
     }
 
     const userId = signInData.user?.id;
-    const target = userId
-      ? mode === "broker"
-        ? "/broker/dashboard"
-        : await getStaffHome(supabase, userId)
-      : "/";
+    const target = userId ? await getStaffHome(supabase, userId) : "/";
 
     router.replace(target);
   }
@@ -106,45 +85,12 @@ export default function LoginPage() {
             </h1>
           </div>
 
-          <div
-            className="grid grid-cols-2 gap-2 rounded-full border border-[var(--line)] bg-[var(--panel-soft)] p-1"
-            aria-label="Account type"
-          >
-            {(["staff", "broker"] as const).map((value) => {
-              const active = mode === value;
-              const Icon = value === "staff" ? UserRound : Store;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={active}
-                  disabled={loading}
-                  onClick={() => {
-                    setMode(value);
-                    setEmployeeId("");
-                    setError(null);
-                  }}
-                  className={`inline-flex items-center justify-center gap-2 rounded-full px-3 py-2.5 text-sm font-black capitalize transition ${
-                    active
-                      ? "bg-black text-white shadow-[0_10px_28px_rgb(0_0_0/0.18)] dark:bg-white dark:text-black"
-                      : "text-[var(--muted)] hover:text-zinc-950 dark:hover:text-zinc-50"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {value}
-                </button>
-              );
-            })}
-          </div>
-
-          <FormField label={mode === "broker" ? "Email" : "Employee ID"}>
+          <FormField label="Employee ID">
             <input
               id="employeeId"
-              type={mode === "broker" ? "email" : "text"}
+              type="text"
               name="username"
               autoComplete="username"
-              pattern={mode === "broker" ? EMAIL_PATTERN : undefined}
-              title={mode === "broker" ? "Enter a valid email address." : undefined}
               required
               autoFocus
               value={employeeId}
@@ -198,7 +144,7 @@ export default function LoginPage() {
           <p className="text-center text-sm text-[var(--muted)]">
             New to UTrust?
           </p>
-          <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="text-sm">
             <Link
               href="/signup"
               className="flex items-start gap-3 rounded-[1.25rem] border border-[var(--line)] bg-[var(--panel)] px-4 py-4 text-zinc-900 shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--brand)] dark:text-zinc-100"
@@ -213,21 +159,6 @@ export default function LoginPage() {
                 </span>
                 <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">
                   For sales and purchase officers.
-                </span>
-              </span>
-            </Link>
-            <Link
-              href="/broker-signup"
-              className="flex items-start gap-3 rounded-[1.25rem] border border-[var(--line)] bg-[var(--panel)] px-4 py-4 text-zinc-900 shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--brand)] dark:text-zinc-100"
-            >
-              <Car
-                aria-hidden="true"
-                className="mt-0.5 size-5 text-[var(--brand)]"
-              />
-              <span className="min-w-0">
-                <span className="block font-semibold">Apply as a broker</span>
-                <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">
-                  Marketplace access after approval.
                 </span>
               </span>
             </Link>
