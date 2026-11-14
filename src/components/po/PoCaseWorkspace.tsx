@@ -37,6 +37,7 @@ const REQUIRED_ANGLES: { key: string; label: string }[] = [
   { key: "left", label: "Left side" },
   { key: "right", label: "Right side" },
   { key: "interior_odometer", label: "Interior / dashboard (odometer visible)" },
+  { key: "other", label: "Additional angle (no plate visible)" },
 ];
 
 // ─── Countdown helpers ────────────────────────────────────────────────────────
@@ -138,7 +139,7 @@ export function PoCaseWorkspace({
     if (hasLoan === "") { setError("Loan / hypothecation status is required."); return; }
     if (!Number.isInteger(year) || year < MIN_REGISTRATION_YEAR || year > CURRENT_YEAR) { setError(`Year of manufacture must be between ${MIN_REGISTRATION_YEAR} and ${CURRENT_YEAR}.`); return; }
     if (!Number.isInteger(owners) || owners < 1 || owners > 10) { setError("Ownership count must be between 1 and 10."); return; }
-    if (!requiredAnglesFilled) { setError("Upload all 5 required angle photos (front, rear, left, right, interior/odometer)."); return; }
+    if (!requiredAnglesFilled) { setError("Upload all 6 required angle photos (front, rear, left, right, interior/odometer, additional)."); return; }
     setSubmitting(true);
     const { error: rpcError } = await supabase.rpc("submit_po_evaluation", {
       p_case_id: caseRow.id,
@@ -488,7 +489,7 @@ export function PoCaseWorkspace({
         <Card>
           <CardTitle>Required Vehicle Photos</CardTitle>
           <p className="mb-4 text-xs text-zinc-500 dark:text-zinc-400">
-            All 5 standard angles are required before you can submit your evaluation. Max 5MB per photo.
+            All 6 standard angles are required before you can submit your evaluation. Max 5MB per photo.
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
             {REQUIRED_ANGLES.map((angle) => {
@@ -573,7 +574,7 @@ export function PoCaseWorkspace({
               !inspectionCompleted
                 ? "Confirm physical inspection first"
                 : !requiredAnglesFilled
-                ? "Upload all 5 required angle photos first"
+                ? "Upload all 6 required angle photos first"
                 : undefined
             }
             className="mt-5"
