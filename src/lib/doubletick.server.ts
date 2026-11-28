@@ -217,7 +217,7 @@ export async function sendDoubleTickWhatsAppBroadcast(
     const formattedMessages = validRecipients.map((r) => ({
       to: `91${r.mobile.trim().replace(/^(\+91|91)/, "")}`,
       content: {
-        templateName: "utrust_tradein_alert",
+        templateName: "utrust_tradein_alert_v2",
         language: "en",
         templateData: {
           header: {
