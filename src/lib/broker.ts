@@ -67,6 +67,7 @@ export type MarketplaceVehicle = {
   availability: "open" | "reserved" | "unavailable";
   expires_at: string | null;
   reference_price: number | null;
+  inspection_notes: string | null;
   own_offer: BrokerOffer | null;
   photos: BrokerPhoto[];
   reservations: Reservation[];
@@ -102,6 +103,10 @@ export type MarketplaceFunctions = {
     Returns: Json;
   };
   staff_broker_case: { Args: { p_case_id: string }; Returns: Json };
+  set_inspection_notes_broker_visibility: {
+    Args: { p_case_id: string; p_visible: boolean };
+    Returns: Json;
+  };
   manage_broker: {
     Args: { p_broker_id: string; p_action: string; p_reason: string };
     Returns: undefined;

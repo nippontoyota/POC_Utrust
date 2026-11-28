@@ -251,6 +251,7 @@ export function PoCaseWorkspace({
   const [photos, setPhotos] = useState<PhotoRow[]>(initialPhotos);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [togglingPhoto, setTogglingPhoto] = useState<string | null>(null);
+  const [togglingNotes, setTogglingNotes] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isListedForBrokers = caseRow.status === "listed_for_brokers";
@@ -360,6 +361,19 @@ export function PoCaseWorkspace({
         prev.map((p) => (p.id === photo.id ? { ...p, broker_visible: (data as PhotoRow).broker_visible } : p))
       );
     }
+  }
+
+  async function handleToggleNotesVisible() {
+    if (!offer) return;
+    setTogglingNotes(true);
+    setError(null);
+    const { error: rpcError } = await supabase.rpc("set_inspection_notes_broker_visibility", {
+      p_case_id: caseRow.id,
+      p_visible: !offer.inspection_notes_broker_visible,
+    });
+    setTogglingNotes(false);
+    if (rpcError) { setError(rpcError.message); return; }
+    router.refresh();
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -781,6 +795,27 @@ export function PoCaseWorkspace({
               </label>
             )}
           </div>
+
+          {offer?.inspection_notes && (
+            <div className="mt-5 border-t border-[var(--line)] pt-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Inspection Notes</p>
+                  <p className="mt-1 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{offer.inspection_notes}</p>
+                </div>
+                <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                  <input
+                    type="checkbox"
+                    checked={offer.inspection_notes_broker_visible}
+                    disabled={togglingNotes}
+                    onChange={handleToggleNotesVisible}
+                    className="h-4 w-4 accent-blue-600"
+                  />
+                  Show to brokers
+                </label>
+              </div>
+            </div>
+          )}
         </Card>
       )}
 

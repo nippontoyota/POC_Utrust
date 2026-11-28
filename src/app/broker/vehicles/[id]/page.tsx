@@ -72,6 +72,12 @@ export default async function Page({
         <CardTitle>Vehicle Photos</CardTitle>
         <PhotoGallery photos={v.photos} />
       </Card>
+      {v.inspection_notes && (
+        <Card>
+          <CardTitle>Inspection Notes</CardTitle>
+          <p className="text-sm text-zinc-700 dark:text-zinc-300">{v.inspection_notes}</p>
+        </Card>
+      )}
       {v.reference_price != null && (
         <p className="text-sm">
           Reference price: <strong>{formatINR(v.reference_price)}</strong>

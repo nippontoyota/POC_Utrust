@@ -419,6 +419,7 @@ export type Database = {
           id: string
           inspection_completed: boolean
           inspection_notes: string | null
+          inspection_notes_broker_visible: boolean
           offer_price: number
           purchase_officer_id: string
           submitted_at: string
@@ -428,6 +429,7 @@ export type Database = {
           id?: string
           inspection_completed: boolean
           inspection_notes?: string | null
+          inspection_notes_broker_visible?: boolean
           offer_price: number
           purchase_officer_id: string
           submitted_at?: string
@@ -437,6 +439,7 @@ export type Database = {
           id?: string
           inspection_completed?: boolean
           inspection_notes?: string | null
+          inspection_notes_broker_visible?: boolean
           offer_price?: number
           purchase_officer_id?: string
           submitted_at?: string
