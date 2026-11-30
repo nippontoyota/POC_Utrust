@@ -122,9 +122,15 @@ export async function POST(request: Request) {
       brokerName,
     }).catch(() => {});
 
-    // Find the relevant broadcasted case.
-    // 1. If message contains a case ref fragment (e.g. "0024"), match directly.
-    // 2. Otherwise match the most recently broadcasted open case.
+    // Find the relevant broadcasted case. With every broker seeing every
+    // branch's vehicles, more than one can be open at once, so a bare-number
+    // reply ("750000") is genuinely ambiguous unless we narrow it down:
+    //   1. An explicit case-ref fragment in the text (e.g. "0024") always wins.
+    //   2. Otherwise, exclude vehicles this broker already quoted -- only one
+    //      quote is accepted per vehicle, so those can't be what they mean.
+    //   3. If exactly one open, not-yet-quoted vehicle remains, use it.
+    //   4. If more than one remains, don't guess -- ask them to resend with
+    //      the code, rather than silently attaching the quote to the wrong car.
     const { data: openCases } = await service
       .from("cases")
       .select(`
@@ -141,7 +147,7 @@ export async function POST(request: Request) {
       .neq("status", "broker_deal_closed")
       .neq("status", "withdrawn")
       .order("broker_broadcast_at", { ascending: false })
-      .limit(5);
+      .limit(20);
 
     if (!openCases || openCases.length === 0) {
       return NextResponse.json({
@@ -151,29 +157,60 @@ export async function POST(request: Request) {
       });
     }
 
-    let targetCase = openCases[0];
+    const vehicleTitleFor = (c: (typeof openCases)[number]) =>
+      [c.registration_year, c.make, c.model, c.variant].filter(Boolean).join(" ") || "Trade-in Vehicle";
+    const codeFor = (c: (typeof openCases)[number]) => c.case_ref?.split("-").pop() ?? null;
 
-    // Check if broker mentioned a specific case ref
+    let targetCase: (typeof openCases)[number] | null = null;
+
+    // 1. Explicit case-ref fragment mentioned -- always wins, regardless of
+    //    whether they've already quoted it (lets them re-confirm by name).
     for (const c of openCases) {
-      if (c.case_ref) {
-        const shortSuffix = c.case_ref.split("-").pop();
-        if (shortSuffix && rawText.includes(shortSuffix)) {
-          targetCase = c;
-          break;
-        }
+      const code = codeFor(c);
+      if (code && rawText.includes(code)) {
+        targetCase = c;
+        break;
       }
     }
 
-    // Build vehicle display title: e.g. "2023 Volkswagen Taigun"
-    const vehicleTitle =
-      [
-        targetCase.registration_year,
-        targetCase.make,
-        targetCase.model,
-        targetCase.variant,
-      ]
-        .filter(Boolean)
-        .join(" ") || "Trade-in Vehicle";
+    if (!targetCase) {
+      // 2. Narrow out vehicles this broker already quoted.
+      const { data: brokerBids } = await service
+        .from("panel_broker_bids")
+        .select("case_id")
+        .eq("broker_mobile", cleanMobile)
+        .in("case_id", openCases.map((c) => c.id));
+
+      const alreadyQuotedIds = new Set((brokerBids ?? []).map((b) => b.case_id));
+      const candidates = openCases.filter((c) => !alreadyQuotedIds.has(c.id));
+
+      if (candidates.length === 0) {
+        const thankYouText = "Thank you -- you've already submitted quotes for every vehicle currently open. We'll reach out if there's a new one for you.";
+        await sendDoubleTickTextMessage({ toMobile: cleanMobile, messageText: thankYouText });
+        return NextResponse.json({ ok: true, status: "no_new_case_to_quote" });
+      }
+
+      if (candidates.length === 1) {
+        // 3. Exactly one genuine candidate -- safe to attribute.
+        targetCase = candidates[0];
+      } else {
+        // 4. Genuinely ambiguous -- ask instead of guessing wrong.
+        const list = candidates
+          .map((c) => `${vehicleTitleFor(c)} (Code ${codeFor(c) ?? "N/A"})`)
+          .join("\n");
+        const clarifyText = `You have ${candidates.length} open vehicles to quote on:\n${list}\n\nPlease resend your quote mentioning the code, e.g. "Code ${codeFor(candidates[0]) ?? ""}: 750000".`;
+
+        await sendDoubleTickTextMessage({ toMobile: cleanMobile, messageText: clarifyText });
+
+        return NextResponse.json({
+          ok: true,
+          status: "ambiguous_multiple_open_cases",
+          candidateCount: candidates.length,
+        });
+      }
+    }
+
+    const vehicleTitle = vehicleTitleFor(targetCase);
 
     const bidResult = evaluateBrokerBid(rawText);
 
