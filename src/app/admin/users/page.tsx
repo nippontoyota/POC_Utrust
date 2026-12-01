@@ -18,6 +18,8 @@ const ROLE_LABELS: Record<string, string> = {
   po_manager: "PO Manager",
   broker_coordinator: "Broker Coordinator",
   admin: "Admin",
+  ceo: "CEO",
+  ptl: "PTL",
 };
 
 export default async function AdminUsersPage({
