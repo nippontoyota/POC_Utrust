@@ -42,6 +42,26 @@ export default async function AdminUsersPage({
 
   const { data: users } = await query;
 
+  const ptlIds = (users ?? []).filter((u) => u.role === "ptl").map((u) => u.id);
+  const { data: ptlBranchRows } = ptlIds.length
+    ? await supabase.from("ptl_branches").select("ptl_id, branches(name)").in("ptl_id", ptlIds)
+    : { data: null };
+
+  const ptlScopeById = new Map<string, string>();
+  for (const row of ptlBranchRows ?? []) {
+    const name = row.branches?.name;
+    if (!name) continue;
+    const existing = ptlScopeById.get(row.ptl_id);
+    ptlScopeById.set(row.ptl_id, existing ? `${existing}, ${name}` : name);
+  }
+
+  function scopeFor(u: NonNullable<typeof users>[number]) {
+    if (u.branches?.name) return u.branches.name;
+    if (u.clusters?.name) return u.clusters.name;
+    if (u.role === "ptl") return ptlScopeById.get(u.id) ?? "No branches assigned";
+    return "All branches";
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -126,7 +146,7 @@ export default async function AdminUsersPage({
                   <div>
                     <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--muted)]">Scope</dt>
                     <dd className="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">
-                      {u.branches?.name ?? u.clusters?.name ?? "All branches"}
+                      {scopeFor(u)}
                     </dd>
                   </div>
                 </dl>
@@ -158,7 +178,7 @@ export default async function AdminUsersPage({
                       {ROLE_LABELS[u.role]}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-zinc-700 dark:text-zinc-300">
-                      {u.branches?.name ?? u.clusters?.name ?? "All branches"}
+                      {scopeFor(u)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <span
