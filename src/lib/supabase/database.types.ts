@@ -360,6 +360,7 @@ export type Database = {
           uploaded_by?: string | null
         }
         Update: {
+          broker_visible?: boolean
           case_id?: string
           category?: string
           created_at?: string
@@ -435,6 +436,7 @@ export type Database = {
           submitted_at?: string
         }
         Update: {
+          broker_visible?: boolean
           case_id?: string
           id?: string
           inspection_completed?: boolean

@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatINR } from "@/lib/formatCurrency";
 import { formatLabel } from "@/lib/formatLabel";
-import { PhotoGallery } from "@/components/PhotoGallery";
+import { PtlPhotoGalleryEditor } from "@/components/ptl/PtlPhotoGalleryEditor";
 import { Card, CardTitle } from "@/components/ui/Card";
 import { DetailRow } from "@/components/ui/DetailRow";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -50,6 +50,13 @@ export default async function PtlCaseDetailPage({
     isBrokerStage ? supabase.rpc("get_panel_broker_bids", { p_case_id: id }) : Promise.resolve({ data: [] }),
   ]);
 
+  const canBlurPhotos =
+    ["pending_assignment", "pending_evaluation"].includes(caseRow.status) ||
+    (caseRow.status === "listed_for_brokers" && !caseExtra?.broker_broadcast_at);
+  const unblurredPlateCount = (photos ?? []).filter(
+    (p) => p.category !== "rc_book" && p.is_plate_visible
+  ).length;
+
   const negs = negotiations ?? [];
   const latestNipponRevision = [...negs].reverse().find((n) => n.direction === "nippon_revised");
   const latestCustomerCounter = [...negs].reverse().find((n) => n.direction === "customer_counter");
@@ -73,13 +80,6 @@ export default async function PtlCaseDetailPage({
         </div>
         <StatusBadge status={caseRow.status as Enums<"case_status">} />
       </div>
-
-      {canAssign && (
-        <Card>
-          <CardTitle>{caseRow.po_id ? "Reassign Purchase Officer" : "Assign a Purchase Officer"}</CardTitle>
-          <AssignPoForm caseId={id} pos={(branchPos as unknown as PtlBranchPo[]) ?? []} currentPoId={caseRow.po_id} />
-        </Card>
-      )}
 
       <Card>
         <CardTitle>Case Ownership</CardTitle>
@@ -120,8 +120,20 @@ export default async function PtlCaseDetailPage({
 
       <Card>
         <CardTitle>Vehicle Photos</CardTitle>
-        <PhotoGallery photos={photos ?? []} />
+        <PtlPhotoGalleryEditor photos={photos ?? []} canEdit={canBlurPhotos} />
       </Card>
+
+      {canAssign && (
+        <Card>
+          <CardTitle>{caseRow.po_id ? "Reassign Purchase Officer" : "Assign a Purchase Officer"}</CardTitle>
+          <AssignPoForm
+            caseId={id}
+            pos={(branchPos as unknown as PtlBranchPo[]) ?? []}
+            currentPoId={caseRow.po_id}
+            unblurredPlateCount={unblurredPlateCount}
+          />
+        </Card>
+      )}
 
       {offer && (
         <Card>
@@ -144,6 +156,7 @@ export default async function PtlCaseDetailPage({
       {isBrokerStage && (
         <>
           <PanelBrokerBroadcastCard
+            key={(photos ?? []).map((p) => `${p.id}:${p.file_size_bytes}:${p.is_plate_visible}`).join(",")}
             caseId={id}
             status={caseRow.status}
             broadcastAt={caseExtra?.broker_broadcast_at ?? null}
