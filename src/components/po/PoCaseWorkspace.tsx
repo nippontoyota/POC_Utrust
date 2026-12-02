@@ -659,7 +659,6 @@ export function PoCaseWorkspace({
             <NegotiationTimeline
               negotiations={negotiations}
               offerPrice={offer.offer_price}
-              canAdd={!isExpired}
               negDirection={negDirection}
               negAmount={negAmount}
               negNote={negNote}
@@ -868,7 +867,6 @@ export function PoCaseWorkspace({
 function NegotiationTimeline({
   negotiations,
   offerPrice,
-  canAdd,
   negDirection,
   negAmount,
   negNote,
@@ -880,7 +878,6 @@ function NegotiationTimeline({
 }: {
   negotiations: NegotiationRow[];
   offerPrice: number;
-  canAdd: boolean;
   negDirection: "customer_counter" | "nippon_revised";
   negAmount: string;
   negNote: string;
@@ -940,71 +937,63 @@ function NegotiationTimeline({
           </div>
 
           {/* Add round form */}
-          {canAdd && (
-            <div className="rounded-xl border border-[var(--line)] bg-white p-3 dark:bg-zinc-900 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Add Round</p>
+          <div className="rounded-xl border border-[var(--line)] bg-white p-3 dark:bg-zinc-900 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Add Round</p>
 
-              {/* Direction toggle */}
-              <div className="flex rounded-lg border border-[var(--line)] overflow-hidden text-sm">
-                {(["customer_counter", "nippon_revised"] as const).map((dir) => (
-                  <button
-                    key={dir}
-                    type="button"
-                    onClick={() => onDirectionChange(dir)}
-                    className={`flex-1 px-3 py-2 font-medium transition ${
-                      negDirection === dir
-                        ? dir === "customer_counter"
-                          ? "bg-orange-500 text-white"
-                          : "bg-blue-600 text-white"
-                        : "bg-transparent text-zinc-600 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                    }`}
-                  >
-                    {dir === "customer_counter" ? "🟠 Customer Counter" : "🔵 Nippon Revised"}
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Amount (INR)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={999999999}
-                    step={1}
-                    value={negAmount}
-                    onChange={(e) => onAmountChange(e.target.value)}
-                    placeholder="e.g. 450000"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Note (optional)</label>
-                  <input
-                    type="text"
-                    maxLength={1000}
-                    value={negNote}
-                    onChange={(e) => onNoteChange(e.target.value)}
-                    placeholder="Optional context"
-                    className={inputClass}
-                  />
-                </div>
-                <Button
-                  onClick={onSubmit}
-                  disabled={negSubmitting || !negAmount}
-                  className="w-full sm:w-auto"
+            {/* Direction toggle */}
+            <div className="flex rounded-lg border border-[var(--line)] overflow-hidden text-sm">
+              {(["customer_counter", "nippon_revised"] as const).map((dir) => (
+                <button
+                  key={dir}
+                  type="button"
+                  onClick={() => onDirectionChange(dir)}
+                  className={`flex-1 px-3 py-2 font-medium transition ${
+                    negDirection === dir
+                      ? dir === "customer_counter"
+                        ? "bg-orange-500 text-white"
+                        : "bg-blue-600 text-white"
+                      : "bg-transparent text-zinc-600 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  }`}
                 >
-                  {negSubmitting ? "Saving..." : "Record"}
-                </Button>
-              </div>
+                  {dir === "customer_counter" ? "🟠 Customer Counter" : "🔵 Nippon Revised"}
+                </button>
+              ))}
             </div>
-          )}
 
-          {!canAdd && (
-            <p className="text-xs text-red-600 dark:text-red-400">
-              The 72-hour window has expired. No more negotiation rounds can be added.
-            </p>
-          )}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Amount (INR)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={999999999}
+                  step={1}
+                  value={negAmount}
+                  onChange={(e) => onAmountChange(e.target.value)}
+                  placeholder="e.g. 450000"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Note (optional)</label>
+                <input
+                  type="text"
+                  maxLength={1000}
+                  value={negNote}
+                  onChange={(e) => onNoteChange(e.target.value)}
+                  placeholder="Optional context"
+                  className={inputClass}
+                />
+              </div>
+              <Button
+                onClick={onSubmit}
+                disabled={negSubmitting || !negAmount}
+                className="w-full sm:w-auto"
+              >
+                {negSubmitting ? "Saving..." : "Record"}
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </div>
