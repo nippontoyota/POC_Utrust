@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Clock, LayoutList, Plus } from "lucide-react";
+import { Clock, LayoutList } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { createDraftCase } from "@/lib/actions/cases";
-import { Button } from "@/components/ui/Button";
+import { NewCaseSubmitButton } from "@/components/so/NewCaseSubmitButton";
 import { StatCard } from "@/components/ui/StatCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { AutoRefresh } from "@/components/broker/Refresh";
@@ -25,9 +25,7 @@ export default async function SoDashboardPage() {
         title="Dashboard"
         description="Create cases, monitor customer decisions, and move rejected vehicles into the broker marketplace."
         actions={<form action={createDraftCase}>
-          <Button type="submit">
-            <Plus className="h-4 w-4" /> New Case
-          </Button>
+          <NewCaseSubmitButton />
         </form>}
       />
 

@@ -753,6 +753,7 @@ export type Database = {
       }
       is_approved_broker: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_active_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      create_draft_case: { Args: Record<PropertyKey, never>; Returns: string }
       admin_dashboard_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_set_profile_active: {
         Args: { p_profile_id: string; p_active: boolean }

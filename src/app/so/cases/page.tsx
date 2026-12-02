@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Plus, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { createDraftCase } from "@/lib/actions/cases";
+import { NewCaseSubmitButton } from "@/components/so/NewCaseSubmitButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -109,9 +110,7 @@ export default async function SoCasesPage({
         title="My Cases"
         description="Submitted evaluations, customer decisions, and broker-listed vehicles."
         actions={<form action={createDraftCase}>
-          <Button type="submit">
-            <Plus className="h-4 w-4" /> New Case
-          </Button>
+          <NewCaseSubmitButton />
         </form>}
       />
 
