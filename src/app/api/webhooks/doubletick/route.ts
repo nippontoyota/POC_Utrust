@@ -162,6 +162,7 @@ export async function POST(request: Request) {
     const codeFor = (c: (typeof openCases)[number]) => c.case_ref?.split("-").pop() ?? null;
 
     let targetCase: (typeof openCases)[number] | null = null;
+    let matchedCode: string | null = null;
 
     // 1. Explicit case-ref fragment mentioned -- always wins, regardless of
     //    whether they've already quoted it (lets them re-confirm by name).
@@ -169,6 +170,7 @@ export async function POST(request: Request) {
       const code = codeFor(c);
       if (code && rawText.includes(code)) {
         targetCase = c;
+        matchedCode = code;
         break;
       }
     }
@@ -212,7 +214,14 @@ export async function POST(request: Request) {
 
     const vehicleTitle = vehicleTitleFor(targetCase);
 
-    const bidResult = evaluateBrokerBid(rawText);
+    // Strip a leading "Code 0002:" style prefix before parsing the amount --
+    // otherwise the amount parser can grab the code's own digits (e.g. "0002")
+    // instead of the real quote that follows.
+    const bidText = matchedCode
+      ? rawText.replace(new RegExp(`code\\s*${matchedCode}\\s*[:\\-]?\\s*`, "i"), "")
+      : rawText;
+
+    const bidResult = evaluateBrokerBid(bidText);
 
     // If broker entered a number below ₹10,000, send threshold guidance
     if (bidResult.status === "too_low") {
