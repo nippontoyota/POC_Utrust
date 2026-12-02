@@ -10,12 +10,10 @@ export function AssignPoForm({
   caseId,
   pos,
   currentPoId,
-  unblurredPlateCount = 0,
 }: {
   caseId: string;
   pos: PtlBranchPo[];
   currentPoId: string | null;
-  unblurredPlateCount?: number;
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -80,13 +78,6 @@ export function AssignPoForm({
               </label>
             ))}
           </div>
-          {unblurredPlateCount > 0 && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-              Note: {unblurredPlateCount} vehicle photo{unblurredPlateCount === 1 ? "" : "s"} above still{" "}
-              {unblurredPlateCount === 1 ? "has" : "have"} a visible number plate. You can blur{" "}
-              {unblurredPlateCount === 1 ? "it" : "them"} above or still proceed to assign now.
-            </p>
-          )}
           {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <Button type="button" onClick={handleAssign} disabled={submitting || !poId || poId === currentPoId}>
             {submitting ? "Assigning…" : isReassign ? "Reassign Case" : "Assign Case"}

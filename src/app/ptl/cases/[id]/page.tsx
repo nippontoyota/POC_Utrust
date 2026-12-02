@@ -53,9 +53,6 @@ export default async function PtlCaseDetailPage({
   const canBlurPhotos =
     ["pending_assignment", "pending_evaluation"].includes(caseRow.status) ||
     (caseRow.status === "listed_for_brokers" && !caseExtra?.broker_broadcast_at);
-  const unblurredPlateCount = (photos ?? []).filter(
-    (p) => p.category !== "rc_book" && p.is_plate_visible
-  ).length;
 
   const negs = negotiations ?? [];
   const latestNipponRevision = [...negs].reverse().find((n) => n.direction === "nippon_revised");
@@ -130,7 +127,6 @@ export default async function PtlCaseDetailPage({
             caseId={id}
             pos={(branchPos as unknown as PtlBranchPo[]) ?? []}
             currentPoId={caseRow.po_id}
-            unblurredPlateCount={unblurredPlateCount}
           />
         </Card>
       )}

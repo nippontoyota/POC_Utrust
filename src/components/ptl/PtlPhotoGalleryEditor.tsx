@@ -3,14 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   Brush,
   CheckCircle2,
   EyeOff,
   Pencil,
   RotateCcw,
   Save,
-  ShieldCheck,
   Square,
   Undo2,
   X,
@@ -113,9 +111,6 @@ export function PtlPhotoGalleryEditor({
   const photos = initialPhotos.map((p) => editedOverrides[p.id] ?? p);
 
   const activePhoto = photos.find((p) => p.id === activePhotoId) ?? null;
-  const unblurredVehiclePhotos = photos.filter(
-    (p) => p.category !== "rc_book" && p.is_plate_visible
-  );
 
   function handlePhotoSaved(updated: PtlPhotoRow) {
     setEditedOverrides((prev) => ({ ...prev, [updated.id]: updated }));
@@ -124,11 +119,7 @@ export function PtlPhotoGalleryEditor({
       [updated.id]: (prev[updated.id] ?? 0) + 1,
     }));
     const label = CATEGORY_LABELS[updated.category] ?? updated.category;
-    setSaveBanner(
-      updated.is_plate_visible
-        ? `${label} photo saved.`
-        : `${label} photo saved with number plate concealed.`
-    );
+    setSaveBanner(`${label} photo saved.`);
     router.refresh();
   }
 
@@ -138,18 +129,6 @@ export function PtlPhotoGalleryEditor({
 
   return (
     <div className="space-y-4">
-      {canEdit && unblurredVehiclePhotos.length > 0 && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>
-            <strong>{unblurredVehiclePhotos.length}</strong> vehicle photo
-            {unblurredVehiclePhotos.length === 1 ? " has" : "s have"} a visible number plate (
-            {unblurredVehiclePhotos.map((p) => CATEGORY_LABELS[p.category] ?? p.category).join(", ")}).
-            Click a photo and choose <strong>Edit / Blur Plate</strong> to blur the plate before or after assigning the PO.
-          </span>
-        </div>
-      )}
-
       {saveBanner && (
         <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
           <span className="flex items-center gap-2">
@@ -255,7 +234,7 @@ function PtlPhotoThumb({
           {canEdit && (
             <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
               <Pencil className="h-2.5 w-2.5" />
-              {photo.is_plate_visible ? "Blur Plate" : "Edit"}
+              Edit / Blur
             </span>
           )}
         </button>
@@ -267,19 +246,10 @@ function PtlPhotoThumb({
         <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
           {(photo.file_size_bytes / 1024).toFixed(0)} KB
         </span>
-        {isRcBook ? (
+        {isRcBook && (
           <span className="inline-flex items-center gap-1 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
             <EyeOff className="h-2.5 w-2.5" />
             Private
-          </span>
-        ) : photo.is_plate_visible ? (
-          <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-            Plate Visible
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-            <ShieldCheck className="h-2.5 w-2.5" />
-            Plate Hidden
           </span>
         )}
       </div>
@@ -556,17 +526,6 @@ function PtlPhotoModal({
           <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
             {CATEGORY_LABELS[photo.category] ?? photo.category}
           </span>
-          {photo.category !== "rc_book" && (
-            <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                photo.is_plate_visible
-                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                  : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-              }`}
-            >
-              {photo.is_plate_visible ? "Plate Visible" : "Plate Concealed"}
-            </span>
-          )}
         </div>
 
         <div className="flex items-center gap-2">
