@@ -105,12 +105,12 @@ export function PtlPhotoGalleryEditor({
   const router = useRouter();
   const [editedOverrides, setEditedOverrides] = useState<Record<string, PtlPhotoRow>>({});
   const [versions, setVersions] = useState<Record<string, number>>({});
-  const [activePhotoId, setActivePhotoId] = useState<string | null>(null);
+  const [activePhotoState, setActivePhotoState] = useState<{ id: string; url: string | null } | null>(null);
   const [saveBanner, setSaveBanner] = useState<string | null>(null);
 
   const photos = initialPhotos.map((p) => editedOverrides[p.id] ?? p);
 
-  const activePhoto = photos.find((p) => p.id === activePhotoId) ?? null;
+  const activePhoto = activePhotoState ? photos.find((p) => p.id === activePhotoState.id) ?? null : null;
 
   function handlePhotoSaved(updated: PtlPhotoRow) {
     setEditedOverrides((prev) => ({ ...prev, [updated.id]: updated }));
@@ -118,6 +118,7 @@ export function PtlPhotoGalleryEditor({
       ...prev,
       [updated.id]: (prev[updated.id] ?? 0) + 1,
     }));
+    setActivePhotoState(null);
     const label = CATEGORY_LABELS[updated.category] ?? updated.category;
     setSaveBanner(`${label} photo saved.`);
     router.refresh();
@@ -155,7 +156,7 @@ export function PtlPhotoGalleryEditor({
               photo={photo}
               version={v}
               canEdit={canEdit && photo.category !== "rc_book"}
-              onOpen={() => setActivePhotoId(photo.id)}
+              onOpen={(loadedUrl) => setActivePhotoState({ id: photo.id, url: loadedUrl })}
             />
           );
         })}
@@ -165,9 +166,10 @@ export function PtlPhotoGalleryEditor({
         <PtlPhotoModal
           key={`${activePhoto.id}-${versions[activePhoto.id] ?? 0}`}
           photo={activePhoto}
+          initialUrl={activePhotoState?.url ?? null}
           version={versions[activePhoto.id] ?? 0}
           canEdit={canEdit && activePhoto.category !== "rc_book"}
-          onClose={() => setActivePhotoId(null)}
+          onClose={() => setActivePhotoState(null)}
           onSaved={handlePhotoSaved}
         />
       )}
@@ -184,7 +186,7 @@ function PtlPhotoThumb({
   photo: PtlPhotoRow;
   version: number;
   canEdit: boolean;
-  onOpen: () => void;
+  onOpen: (loadedUrl: string | null) => void;
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -221,7 +223,7 @@ function PtlPhotoThumb({
       ) : url ? (
         <button
           type="button"
-          onClick={onOpen}
+          onClick={() => onOpen(url)}
           className="group relative block w-full overflow-hidden rounded"
           aria-label={`View ${canEdit ? "or edit " : ""}${CATEGORY_LABELS[photo.category] ?? photo.category} photo`}
         >
@@ -229,10 +231,12 @@ function PtlPhotoThumb({
           <img
             src={url}
             alt={photo.category}
-            className="h-24 w-full rounded object-cover transition group-hover:scale-[1.02]"
+            decoding="async"
+            draggable={false}
+            className="h-24 w-full select-none rounded object-cover transition group-hover:scale-[1.02]"
           />
           {canEdit && (
-            <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+            <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white">
               <Pencil className="h-2.5 w-2.5" />
               Edit / Blur
             </span>
@@ -257,14 +261,25 @@ function PtlPhotoThumb({
   );
 }
 
+function cloneCanvasSnapshot(source: HTMLCanvasElement): HTMLCanvasElement {
+  const snap = document.createElement("canvas");
+  snap.width = source.width;
+  snap.height = source.height;
+  const ctx = snap.getContext("2d");
+  if (ctx) ctx.drawImage(source, 0, 0);
+  return snap;
+}
+
 function PtlPhotoModal({
   photo,
+  initialUrl,
   version,
   canEdit,
   onClose,
   onSaved,
 }: {
   photo: PtlPhotoRow;
+  initialUrl: string | null;
   version: number;
   canEdit: boolean;
   onClose: () => void;
@@ -272,8 +287,9 @@ function PtlPhotoModal({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const boxOverlayRef = useRef<HTMLDivElement>(null);
 
-  const [viewUrl, setViewUrl] = useState<string | null>(null);
+  const [viewUrl, setViewUrl] = useState<string | null>(initialUrl);
   const [editing, setEditing] = useState(false);
   const [loadingEditor, setLoadingEditor] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -284,9 +300,8 @@ function PtlPhotoModal({
   const [markPlateHidden, setMarkPlateHidden] = useState(true);
   const [undoCount, setUndoCount] = useState(0);
 
-  const originalImageDataRef = useRef<ImageData | null>(null);
-  const undoStackRef = useRef<ImageData[]>([]);
-  const dragSnapshotRef = useRef<ImageData | null>(null);
+  const originalImgRef = useRef<HTMLImageElement | null>(null);
+  const undoStackRef = useRef<HTMLCanvasElement[]>([]);
   const isDrawingRef = useRef(false);
   const startPointRef = useRef<{ x: number; y: number } | null>(null);
   const lastBrushPointRef = useRef<{ x: number; y: number } | null>(null);
@@ -299,6 +314,7 @@ function PtlPhotoModal({
   }, []);
 
   useEffect(() => {
+    if (initialUrl) return;
     let cancelled = false;
     fetch(`/api/photos/${photo.id}/signed-url?v=${version}`)
       .then((res) => (res.ok ? res.json() : Promise.reject()))
@@ -309,7 +325,7 @@ function PtlPhotoModal({
     return () => {
       cancelled = true;
     };
-  }, [photo.id, version]);
+  }, [initialUrl, photo.id, version]);
 
   useEffect(() => {
     if (!editing) return;
@@ -323,10 +339,10 @@ function PtlPhotoModal({
       const scale = Math.min(1, MAX_CANVAS_DIM / Math.max(img.naturalWidth, img.naturalHeight));
       canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const ctx = canvas.getContext("2d");
       if (!ctx) return;
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      originalImageDataRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      originalImgRef.current = img;
       setLoadingEditor(false);
     };
     img.onerror = () => {
@@ -342,9 +358,8 @@ function PtlPhotoModal({
     };
   }, [editing, photo.id, version]);
 
-  function pushUndo(ctx: CanvasRenderingContext2D) {
-    const snapshot = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
-    undoStackRef.current.push(snapshot);
+  function pushUndo(canvas: HTMLCanvasElement) {
+    undoStackRef.current.push(cloneCanvasSnapshot(canvas));
     if (undoStackRef.current.length > MAX_UNDO_STEPS) {
       undoStackRef.current.shift();
     }
@@ -353,19 +368,21 @@ function PtlPhotoModal({
 
   function handleUndo() {
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
+    const ctx = canvas?.getContext("2d");
     const prev = undoStackRef.current.pop();
     if (ctx && prev) {
-      ctx.putImageData(prev, 0, 0);
+      ctx.clearRect(0, 0, canvas!.width, canvas!.height);
+      ctx.drawImage(prev, 0, 0);
       setUndoCount(undoStackRef.current.length);
     }
   }
 
   function handleReset() {
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
-    if (ctx && originalImageDataRef.current) {
-      ctx.putImageData(originalImageDataRef.current, 0, 0);
+    const ctx = canvas?.getContext("2d");
+    if (ctx && originalImgRef.current) {
+      ctx.clearRect(0, 0, canvas!.width, canvas!.height);
+      ctx.drawImage(originalImgRef.current, 0, 0, canvas!.width, canvas!.height);
       undoStackRef.current = [];
       setUndoCount(0);
     }
@@ -387,10 +404,26 @@ function PtlPhotoModal({
     return Math.max(28, Math.round(minDim * 0.055));
   }
 
+  function updateBoxOverlay(x: number, y: number, w: number, h: number, canvas: HTMLCanvasElement) {
+    const el = boxOverlayRef.current;
+    if (!el) return;
+    el.style.display = "block";
+    el.style.left = `${(x / canvas.width) * 100}%`;
+    el.style.top = `${(y / canvas.height) * 100}%`;
+    el.style.width = `${(w / canvas.width) * 100}%`;
+    el.style.height = `${(h / canvas.height) * 100}%`;
+  }
+
+  function hideBoxOverlay() {
+    if (boxOverlayRef.current) {
+      boxOverlayRef.current.style.display = "none";
+    }
+  }
+
   function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     if (loadingEditor || saving) return;
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
+    const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
 
     canvas.setPointerCapture(e.pointerId);
@@ -398,10 +431,10 @@ function PtlPhotoModal({
     isDrawingRef.current = true;
 
     if (tool === "box") {
-      dragSnapshotRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height);
       startPointRef.current = pt;
+      updateBoxOverlay(pt.x, pt.y, 0, 0, canvas);
     } else {
-      pushUndo(ctx);
+      pushUndo(canvas);
       const r = getBrushRadius(canvas);
       applyPixelBlurRegion(ctx, pt.x - r, pt.y - r, r * 2, r * 2, { cx: pt.x, cy: pt.y, r });
       lastBrushPointRef.current = pt;
@@ -411,26 +444,19 @@ function PtlPhotoModal({
   function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!isDrawingRef.current) return;
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
+    const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
 
     const pt = getCanvasCoords(e);
 
-    if (tool === "box" && dragSnapshotRef.current && startPointRef.current) {
-      ctx.putImageData(dragSnapshotRef.current, 0, 0);
-      const x = Math.min(startPointRef.current.x, pt.x);
-      const y = Math.min(startPointRef.current.y, pt.y);
-      const w = Math.abs(pt.x - startPointRef.current.x);
-      const h = Math.abs(pt.y - startPointRef.current.y);
-
-      ctx.save();
-      ctx.fillStyle = "rgba(245, 158, 11, 0.22)";
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = Math.max(2, Math.round(canvas.width / 350));
-      ctx.setLineDash([8, 6]);
-      ctx.strokeRect(x, y, w, h);
-      ctx.restore();
+    if (tool === "box" && startPointRef.current) {
+      const x = Math.max(0, Math.min(startPointRef.current.x, pt.x));
+      const y = Math.max(0, Math.min(startPointRef.current.y, pt.y));
+      const maxW = canvas.width - x;
+      const maxH = canvas.height - y;
+      const w = Math.min(maxW, Math.abs(pt.x - startPointRef.current.x));
+      const h = Math.min(maxH, Math.abs(pt.y - startPointRef.current.y));
+      updateBoxOverlay(x, y, w, h, canvas);
     } else if (tool === "brush" && lastBrushPointRef.current) {
       const r = getBrushRadius(canvas);
       const dx = pt.x - lastBrushPointRef.current.x;
@@ -451,28 +477,27 @@ function PtlPhotoModal({
   function handlePointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!isDrawingRef.current) return;
     isDrawingRef.current = false;
+    hideBoxOverlay();
 
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
+    const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
 
     if (canvas.hasPointerCapture(e.pointerId)) {
       canvas.releasePointerCapture(e.pointerId);
     }
 
-    if (tool === "box" && dragSnapshotRef.current && startPointRef.current) {
+    if (tool === "box" && startPointRef.current) {
       const pt = getCanvasCoords(e);
-      ctx.putImageData(dragSnapshotRef.current, 0, 0);
-      const x = Math.min(startPointRef.current.x, pt.x);
-      const y = Math.min(startPointRef.current.y, pt.y);
-      const w = Math.abs(pt.x - startPointRef.current.x);
-      const h = Math.abs(pt.y - startPointRef.current.y);
+      const x = Math.max(0, Math.min(startPointRef.current.x, pt.x));
+      const y = Math.max(0, Math.min(startPointRef.current.y, pt.y));
+      const w = Math.min(canvas.width - x, Math.abs(pt.x - startPointRef.current.x));
+      const h = Math.min(canvas.height - y, Math.abs(pt.y - startPointRef.current.y));
 
       if (w >= 6 && h >= 6) {
-        pushUndo(ctx);
+        pushUndo(canvas);
         applyPixelBlurRegion(ctx, x, y, w, h);
       }
-      dragSnapshotRef.current = null;
       startPointRef.current = null;
     }
     lastBrushPointRef.current = null;
@@ -502,11 +527,10 @@ function PtlPhotoModal({
         throw new Error(data.error || "Failed to save blurred photo");
       }
 
-      setEditing(false);
+      dialogRef.current?.close();
       onSaved(data.photo as PtlPhotoRow);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save edited photo");
-    } finally {
       setSaving(false);
     }
   }
@@ -644,16 +668,20 @@ function PtlPhotoModal({
                 Loading photo editor...
               </div>
             )}
-            <canvas
-              ref={canvasRef}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
-              className={`max-h-[60dvh] max-w-full touch-none select-none rounded ${
-                loadingEditor ? "hidden" : "cursor-crosshair"
-              }`}
-            />
+            <div className={`relative inline-block ${loadingEditor ? "hidden" : ""}`}>
+              <canvas
+                ref={canvasRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+                className="block max-h-[60dvh] max-w-full touch-none select-none rounded cursor-crosshair"
+              />
+              <div
+                ref={boxOverlayRef}
+                className="pointer-events-none absolute hidden border-2 border-dashed border-amber-400 bg-amber-400/20"
+              />
+            </div>
           </div>
 
           {error && (
@@ -702,7 +730,9 @@ function PtlPhotoModal({
         <img
           src={viewUrl}
           alt={photo.category}
-          className="max-h-[78dvh] w-full rounded object-contain"
+          decoding="async"
+          draggable={false}
+          className="max-h-[78dvh] w-full select-none rounded object-contain"
         />
       ) : (
         <div className="h-64 w-full animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" />
