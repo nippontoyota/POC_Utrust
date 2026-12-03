@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Send, X } from "lucide-react";
+import { LoaderCircle, Send, X } from "lucide-react";
 import type { MarketplaceVehicle } from "@/lib/broker";
 import { Button } from "@/components/ui/Button";
 import { FormField, inputClass } from "@/components/ui/FormField";
 import { ActionFeedback, useBrokerAction } from "./useBrokerAction";
 
 export function OfferForm({ vehicle }: { vehicle: MarketplaceVehicle }) {
-  const { busy, error, success, act } = useBrokerAction();
+  const { busy, pendingKey, error, success, act } = useBrokerAction();
   const [amount, setAmount] = useState(
     vehicle.own_offer?.amount.toString() ?? "",
   );
@@ -54,12 +54,14 @@ export function OfferForm({ vehicle }: { vehicle: MarketplaceVehicle }) {
           </FormField>
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy} type="submit">
-              <Send size={16} />
-              {vehicle.own_offer?.status === "reconfirm"
-                ? "Reconfirm offer"
-                : vehicle.own_offer
-                  ? "Update offer"
-                  : "Submit offer"}
+              {pendingKey === "offer" ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}
+              {pendingKey === "offer"
+                ? "Saving..."
+                : vehicle.own_offer?.status === "reconfirm"
+                  ? "Reconfirm offer"
+                  : vehicle.own_offer
+                    ? "Update offer"
+                    : "Submit offer"}
             </Button>
             {vehicle.own_offer?.status === "current" && (
               <Button
@@ -72,8 +74,8 @@ export function OfferForm({ vehicle }: { vehicle: MarketplaceVehicle }) {
                   })
                 }
               >
-                <X size={16} />
-                Withdraw offer
+                {pendingKey === "withdraw_offer" ? <LoaderCircle size={16} className="animate-spin" /> : <X size={16} />}
+                {pendingKey === "withdraw_offer" ? "Saving..." : "Withdraw offer"}
               </Button>
             )}
           </div>
@@ -106,8 +108,8 @@ export function OfferForm({ vehicle }: { vehicle: MarketplaceVehicle }) {
             />
           </FormField>
           <Button variant="destructive" disabled={busy} type="submit">
-            <X size={16} />
-            Release reservation
+            {pendingKey === "release" ? <LoaderCircle size={16} className="animate-spin" /> : <X size={16} />}
+            {pendingKey === "release" ? "Saving..." : "Release reservation"}
           </Button>
         </form>
       )}

@@ -106,6 +106,7 @@ export function CaseWorkspace({
 
   const [photos, setPhotos] = useState<PhotoRow[]>(initialPhotos);
   const [uploadingCategory, setUploadingCategory] = useState<string | null>(null);
+  const [removingPhotoId, setRemovingPhotoId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -290,9 +291,11 @@ export function CaseWorkspace({
   }
 
   async function removePhoto(photo: PhotoRow) {
+    setRemovingPhotoId(photo.id);
     await supabase.storage.from("vehicle-photos").remove([photo.storage_path]);
     await supabase.from("case_photos").delete().eq("id", photo.id);
     setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+    setRemovingPhotoId(null);
   }
 
   async function handleSubmit() {
@@ -669,6 +672,7 @@ export function CaseWorkspace({
                 photo={photo}
                 disabled={!isDraft}
                 uploading={uploadingCategory === angle.key}
+                removing={photo ? removingPhotoId === photo.id : false}
                 onSelect={(file) => handleFileSelect(file, angle.key)}
                 onRemove={photo && isDraft ? () => removePhoto(photo) : undefined}
               />
@@ -688,6 +692,7 @@ export function CaseWorkspace({
                 photo={photo}
                 disabled={!isDraft}
                 uploading={false}
+                removing={removingPhotoId === photo.id}
                 onSelect={() => {}}
                 onRemove={isDraft ? () => removePhoto(photo) : undefined}
               />
@@ -713,6 +718,7 @@ export function CaseWorkspace({
             photo={rcBookPhoto}
             disabled={!isDraft || !!uploadingCategory || submitting}
             uploading={uploadingCategory === "rc_book"}
+            removing={rcBookPhoto ? removingPhotoId === rcBookPhoto.id : false}
             onSelect={(file) => handleFileSelect(file, "rc_book")}
             onRemove={rcBookPhoto && isDraft && !uploadingCategory && !submitting ? () => removePhoto(rcBookPhoto) : undefined}
           />
@@ -955,6 +961,7 @@ function PhotoSlot({
   photo,
   disabled,
   uploading,
+  removing = false,
   onSelect,
   onRemove,
 }: {
@@ -962,6 +969,7 @@ function PhotoSlot({
   photo?: PhotoRow;
   disabled: boolean;
   uploading: boolean;
+  removing?: boolean;
   onSelect: (file: File) => void;
   onRemove?: () => void;
 }) {
@@ -999,9 +1007,15 @@ function PhotoSlot({
           {onRemove && (
             <button
               onClick={onRemove}
-              className="inline-flex items-center gap-0.5 text-xs text-red-600 hover:underline dark:text-red-400"
+              disabled={removing}
+              className="inline-flex items-center gap-0.5 text-xs text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
             >
-              <X className="h-3 w-3" /> Remove
+              {removing ? (
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : (
+                <X className="h-3 w-3" />
+              )}
+              {removing ? "Removing..." : "Remove"}
             </button>
           )}
         </div>

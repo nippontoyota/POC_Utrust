@@ -11,13 +11,16 @@ type ActionName = "broker_case_action" | "manage_broker" | "start_po_evaluation"
 export function useBrokerAction() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   async function run<N extends ActionName>(
     name: N,
     args: Database["public"]["Functions"][N]["Args"],
+    key: string = name,
   ) {
     setBusy(true);
+    setPendingKey(key);
     setError("");
     setSuccess("");
     try {
@@ -36,15 +39,20 @@ export function useBrokerAction() {
       return false;
     } finally {
       setBusy(false);
+      setPendingKey(null);
     }
   }
   const act = (caseId: string, action: BrokerAction, payload: Json = {}) =>
-    run("broker_case_action", {
-      p_case_id: caseId,
-      p_action: action,
-      p_payload: payload,
-    });
-  return { busy, error, success, run, act };
+    run(
+      "broker_case_action",
+      {
+        p_case_id: caseId,
+        p_action: action,
+        p_payload: payload,
+      },
+      action,
+    );
+  return { busy, pendingKey, error, success, run, act };
 }
 
 export function ActionFeedback({

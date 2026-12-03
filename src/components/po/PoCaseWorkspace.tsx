@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft, Camera, X, Clock, CheckCircle2,
-  AlertTriangle, ChevronDown, ChevronUp, Eye, EyeOff,
+  AlertTriangle, ChevronDown, ChevronUp, Eye, EyeOff, LoaderCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatINR } from "@/lib/formatCurrency";
@@ -251,6 +251,7 @@ export function PoCaseWorkspace({
   const [photos, setPhotos] = useState<PhotoRow[]>(initialPhotos);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [togglingPhoto, setTogglingPhoto] = useState<string | null>(null);
+  const [removingPhotoId, setRemovingPhotoId] = useState<string | null>(null);
   const [togglingNotes, setTogglingNotes] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -300,9 +301,11 @@ export function PoCaseWorkspace({
   }
 
   async function removeAnglePhoto(photo: PhotoRow) {
+    setRemovingPhotoId(photo.id);
     await supabase.storage.from("vehicle-photos").remove([photo.storage_path]);
     await supabase.from("case_photos").delete().eq("id", photo.id);
     setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+    setRemovingPhotoId(null);
   }
 
   async function handlePoPhotoSelect(file: File) {
@@ -342,9 +345,11 @@ export function PoCaseWorkspace({
   }
 
   async function handleRemovePoPhoto(photo: PhotoRow) {
+    setRemovingPhotoId(photo.id);
     await supabase.storage.from("vehicle-photos").remove([photo.storage_path]);
     await supabase.from("case_photos").delete().eq("id", photo.id);
     setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+    setRemovingPhotoId(null);
   }
 
   async function handleToggleBrokerVisible(photo: PhotoRow) {
@@ -515,6 +520,7 @@ export function PoCaseWorkspace({
                   photo={photo}
                   disabled={false}
                   uploading={uploadingAngle === angle.key}
+                  removing={photo ? removingPhotoId === photo.id : false}
                   onSelect={(file) => handleAnglePhotoSelect(file, angle.key)}
                   onRemove={photo ? () => removeAnglePhoto(photo) : undefined}
                 />
@@ -528,7 +534,8 @@ export function PoCaseWorkspace({
       <ActionFeedback error={startAction.error} success={startAction.success} />
       {canEvaluate && !caseRow.evaluation_started_at && (
         <Button disabled={startAction.busy} onClick={() => startAction.run("start_po_evaluation", { p_case_id: caseRow.id })}>
-          Start Evaluation
+          {startAction.busy && <LoaderCircle className="h-4 w-4 animate-spin" />}
+          {startAction.busy ? "Starting..." : "Start Evaluation"}
         </Button>
       )}
       {caseRow.evaluation_started_at && (
@@ -691,10 +698,10 @@ export function PoCaseWorkspace({
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Button onClick={() => confirmReject(true)} disabled={decisionSubmitting} className="bg-amber-600 hover:bg-amber-700 dark:bg-amber-600 dark:hover:bg-amber-500">
-                      Yes, list with brokers
+                      {decisionSubmitting ? "Recording..." : "Yes, list with brokers"}
                     </Button>
                     <Button variant="destructive" onClick={() => confirmReject(false)} disabled={decisionSubmitting}>
-                      No, do not list
+                      {decisionSubmitting ? "Recording..." : "No, do not list"}
                     </Button>
                     <Button variant="secondary" onClick={() => setPendingAction(null)}>Cancel</Button>
                   </div>
@@ -763,6 +770,7 @@ export function PoCaseWorkspace({
                 key={photo.id}
                 photo={photo}
                 toggling={togglingPhoto === photo.id}
+                removing={removingPhotoId === photo.id}
                 onToggle={() => handleToggleBrokerVisible(photo)}
                 onRemove={photo.category !== "rc_book" ? () => handleRemovePoPhoto(photo) : undefined}
               />
@@ -1057,11 +1065,13 @@ function TimelineEntry({
 function BrokerPhotoCard({
   photo,
   toggling,
+  removing,
   onToggle,
   onRemove,
 }: {
   photo: PhotoRow;
   toggling: boolean;
+  removing: boolean;
   onToggle: () => void;
   onRemove?: () => void;
 }) {
@@ -1138,10 +1148,15 @@ function BrokerPhotoCard({
             <button
               type="button"
               onClick={onRemove}
-              className="ml-1 rounded p-0.5 text-red-500 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+              disabled={removing}
+              className="ml-1 rounded p-0.5 text-red-500 hover:bg-red-50 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/30"
               title="Remove photo"
             >
-              <X className="h-3.5 w-3.5" />
+              {removing ? (
+                <span className="block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : (
+                <X className="h-3.5 w-3.5" />
+              )}
             </button>
           )}
         </div>
@@ -1216,6 +1231,7 @@ function PhotoSlot({
   photo,
   disabled,
   uploading,
+  removing,
   onSelect,
   onRemove,
 }: {
@@ -1223,6 +1239,7 @@ function PhotoSlot({
   photo?: PhotoRow;
   disabled: boolean;
   uploading: boolean;
+  removing: boolean;
   onSelect: (file: File) => void;
   onRemove?: () => void;
 }) {
@@ -1260,9 +1277,15 @@ function PhotoSlot({
           {onRemove && (
             <button
               onClick={onRemove}
-              className="inline-flex items-center gap-0.5 text-xs text-red-600 hover:underline dark:text-red-400"
+              disabled={removing}
+              className="inline-flex items-center gap-0.5 text-xs text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
             >
-              <X className="h-3 w-3" /> Remove
+              {removing ? (
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : (
+                <X className="h-3 w-3" />
+              )}
+              {removing ? "Removing..." : "Remove"}
             </button>
           )}
         </div>

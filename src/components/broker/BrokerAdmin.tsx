@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, KeyRound, Pause, Play, X } from "lucide-react";
+import { Check, KeyRound, LoaderCircle, Pause, Play, X } from "lucide-react";
 import type { Tables } from "@/lib/supabase/database.types";
 import { Button } from "@/components/ui/Button";
 import { inputClass } from "@/components/ui/FormField";
@@ -9,7 +9,7 @@ import { ResetPasswordForm } from "@/components/admin/ResetPasswordForm";
 import { ActionFeedback, useBrokerAction } from "./useBrokerAction";
 
 export function BrokerAdmin({ broker }: { broker: Tables<"brokers"> }) {
-  const { run, error, success, busy } = useBrokerAction();
+  const { run, error, success, busy, pendingKey } = useBrokerAction();
   const [reason, setReason] = useState("");
   const actions = broker.suspended_at
     ? ["reactivate"]
@@ -51,6 +51,7 @@ export function BrokerAdmin({ broker }: { broker: Tables<"brokers"> }) {
       <div className="flex flex-wrap gap-2">
         {actions.map((action) => {
           const Icon = icons[action as keyof typeof icons];
+          const isPending = pendingKey === action;
           return (
             <Button
               key={action}
@@ -61,15 +62,19 @@ export function BrokerAdmin({ broker }: { broker: Tables<"brokers"> }) {
                   : "primary"
               }
               onClick={() =>
-                run("manage_broker", {
-                  p_broker_id: broker.id,
-                  p_action: action,
-                  p_reason: reason,
-                })
+                run(
+                  "manage_broker",
+                  {
+                    p_broker_id: broker.id,
+                    p_action: action,
+                    p_reason: reason,
+                  },
+                  action,
+                )
               }
             >
-              <Icon size={16} />
-              <span className="capitalize">{action}</span>
+              {isPending ? <LoaderCircle size={16} className="animate-spin" /> : <Icon size={16} />}
+              <span className="capitalize">{isPending ? "Saving..." : action}</span>
             </Button>
           );
         })}

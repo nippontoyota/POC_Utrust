@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, LockKeyhole, X } from "lucide-react";
+import { Check, LoaderCircle, LockKeyhole, X } from "lucide-react";
 import type { StaffBrokerCase } from "@/lib/broker";
 import { formatINR } from "@/lib/formatCurrency";
 import { Button } from "@/components/ui/Button";
@@ -20,7 +20,7 @@ export function StaffBrokerControls({
   data: StaffBrokerCase;
   readOnly: boolean;
 }) {
-  const { busy, error, success, act } = useBrokerAction();
+  const { busy, pendingKey, error, success, act } = useBrokerAction();
   const [reason, setReason] = useState("");
   const [payment, setPayment] = useState(false);
   const [handover, setHandover] = useState(false);
@@ -125,8 +125,8 @@ export function StaffBrokerControls({
                           })
                         }
                       >
-                        <LockKeyhole size={15} />
-                        Select for 48h
+                        {pendingKey === "select" ? <LoaderCircle size={15} className="animate-spin" /> : <LockKeyhole size={15} />}
+                        {pendingKey === "select" ? "Selecting..." : "Select for 48h"}
                       </Button>
                     )}
                 </td>
@@ -160,16 +160,16 @@ export function StaffBrokerControls({
                     disabled={busy}
                     onClick={() => act(caseId, "accept", actionPayload)}
                   >
-                    <Check size={16} />
-                    Customer accepted
+                    {pendingKey === "accept" ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />}
+                    {pendingKey === "accept" ? "Saving..." : "Customer accepted"}
                   </Button>
                   <Button
                     disabled={busy || !reason.trim()}
                     variant="destructive"
                     onClick={() => act(caseId, "reject", actionPayload)}
                   >
-                    <X size={16} />
-                    Customer rejected
+                    {pendingKey === "reject" ? <LoaderCircle size={16} className="animate-spin" /> : <X size={16} />}
+                    {pendingKey === "reject" ? "Saving..." : "Customer rejected"}
                   </Button>
                 </div>
               )}
@@ -206,8 +206,8 @@ export function StaffBrokerControls({
                       }
                     }}
                   >
-                    <Check size={16} />
-                    Complete broker deal
+                    {pendingKey === "complete" ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />}
+                    {pendingKey === "complete" ? "Saving..." : "Complete broker deal"}
                   </Button>
                 </div>
               )}
@@ -216,8 +216,8 @@ export function StaffBrokerControls({
                 disabled={busy || !reason.trim()}
                 onClick={() => act(caseId, "release", actionPayload)}
               >
-                <X size={16} />
-                Release reservation
+                {pendingKey === "release" ? <LoaderCircle size={16} className="animate-spin" /> : <X size={16} />}
+                {pendingKey === "release" ? "Saving..." : "Release reservation"}
               </Button>
             </>
           )}
@@ -229,8 +229,8 @@ export function StaffBrokerControls({
           disabled={busy || !reason.trim()}
           onClick={() => act(caseId, "withdraw_consent", { reason })}
         >
-          <X size={16} />
-          Withdraw customer consent and delist
+          {pendingKey === "withdraw_consent" ? <LoaderCircle size={16} className="animate-spin" /> : <X size={16} />}
+          {pendingKey === "withdraw_consent" ? "Saving..." : "Withdraw customer consent and delist"}
         </Button>
       )}
       {!!data.reservations.length && (
